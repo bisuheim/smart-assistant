@@ -1,0 +1,3 @@
+2025-10-22 20:27:56.363 | INFO     | src.nlp:__init__:142 - SentenceTransformer loaded: sentence-transformers/all-MiniLM-L6-v2
+AI Kernel ready. type 'exit' to quit.
+> 

@@ -1,0 +1,23 @@
+db_path: ./data/memory.sqlite
+embedding_model: sentence-transformers/all-MiniLM-L6-v2   # غيّرها إلى "tfidf" لو تبغى أخف
+index_path: ./data/index.faiss
+search_provider: ddg
+user_agent: smart-assistant/1.0
+
+trusted_domains:
+  - nature.com
+  - arxiv.org
+  - ibm.com
+  - microsoft.com
+  - google.com
+  - deepmind.com
+  - mit.edu
+  - acm.org
+  - stanford.edu
+  - alarabiya.net
+  - arstechnica.com
+  - theverge.com
+  - wired.com
+  - alarabiya.net
+  - bbc.com
+  - reuters.com

@@ -1,0 +1,9 @@
+ruff==0.6.9
+pyyaml==6.0.2
+loguru==0.7.2
+requests==2.32.3
+beautifulsoup4==4.12.3
+scikit-learn==1.5.2
+sentence-transformers==3.0.1  # اختياري؛ سيسقط تلقائياً إلى TF-IDF عند عدم توفّره
+pytest==8.3.3
+

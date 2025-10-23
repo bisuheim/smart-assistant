@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# يمرّر كل المعاملات بما فيها "--trusted-only"
+python3 "$(dirname "$0")/kernel.py" "$@" |& tee -a "$(dirname "$0")/data/kernel.log"

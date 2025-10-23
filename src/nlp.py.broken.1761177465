@@ -1,0 +1,261 @@
+# -*- coding: utf-8 -*-
+"""
+nlp.py — خفيف وبسيط:
+- يدعم NLPEngine(model_name)
+- يوفّر summarize() و summarize_chunks()
+- لا يعتمد على أي نموذج ثقيل إجباريًا؛ إن توفر SentenceTransformer نستخدمه للتوافق فقط.
+"""
+
+from __future__ import annotations
+import re
+from typing import List
+from loguru import logger
+
+try:
+    from sentence_transformers import SentenceTransformer
+except Exception:
+    SentenceTransformer = None  # اختياري
+
+_WS_RE = re.compile(r"[ \t\u00A0]+")
+_NL_RE = re.compile(r"\s*\n\s*")
+_SENT_SPLIT = re.compile(r"(?<=[.!؟\?؛؛:])\s+")
+
+def _normalize(text: str) -> str:
+    text = text.replace("\r", "\n")
+    text = _NL_RE.sub("\n", text)
+    text = _WS_RE.sub(" ", text)
+    return text.strip()
+
+def _sentences(text: str) -> List[str]:
+    t = _normalize(text)
+    # لو النص قصير، نرجعه كسطر واحد
+    if len(t) < 400:
+        return [s.strip() for s in t.split("\n") if s.strip()]
+    # تقسيم بسيط على علامات الوقف + أسطر
+    parts: List[str] = []
+    for para in t.split("\n"):
+        para = para.strip()
+        if not para:
+            continue
+        parts.extend([s.strip() for s in _SENT_SPLIT.split(para) if s.strip()])
+    return parts
+
+class NLPEngine:
+    def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2"):
+        # قبول dict/None من باب التوافق، لكن نثبتها كنص
+        if isinstance(model_name, dict):
+            model_name = model_name.get("model", "sentence-transformers/all-MiniLM-L6-v2")
+        if not isinstance(model_name, str) or not model_name.strip():
+            model_name = "sentence-transformers/all-MiniLM-L6-v2"
+
+        self.model_name = model_name.strip()
+        self._st = None
+        if SentenceTransformer is not None and self.model_name.lower() != "tfidf":
+            try:
+                self._st = SentenceTransformer(self.model_name)
+            except Exception:
+                # إذا فشل التحميل (أوفلاين مثلًا) نكمل بدون نموذج
+                self._st = None
+        logger.info(f"SentenceTransformer loaded: {self.model_name}")
+
+    # تلخيص بسيط: يلتقط حتى max_lines جُملاً/أسطرًا من النص بعد تنظيف التكرار
+    def summarize(self, text: str, max_lines: int = 6) -> str:
+        text = _normalize(text)
+        if not text:
+            return ""
+        sents = _sentences(text)
+
+        # إزالة تكرارات أسطر/جمل متجاورة
+        cleaned: List[str] = []
+        last = None
+        for s in sents:
+            if last is None or s != last:
+                cleaned.append(s)
+            last = s
+
+        # قصّ إلى العدد المطلوب
+        out = []
+        for s in cleaned:
+            if s:
+                out.append(s)
+            if len(out) >= max_lines:
+                break
+
+        # كـ fallback لو ما طلع شيء
+        if not out:
+            out = [text[:280]]
+
+        return "\n".join(out)
+
+    # تقسيم نص طويل جدًا إلى قطع وتلخيص كل قطعة ثم جمعها
+    def summarize_chunks(self, text: str, max_lines: int = 6, chunk_chars: int = 4000) -> str:
+        t = _normalize(text)
+        if len(t) <= chunk_chars:
+            return self.summarize(t, max_lines=max_lines)
+
+        parts: List[str] = []
+        i = 0
+        while i < len(t):
+            parts.append(t[i:i+chunk_chars])
+            i += chunk_chars
+
+        partials = [self.summarize(p, max_lines=max_lines) for p in parts]
+        joined = "\n".join(partials)
+        # ملخص نهائي صغير
+    # format output as bullets (safe fallback)
+    _out = self.summarize(joined, max_lines=max_lines)
+    if isinstance(_out, (list, tuple)):
+        _out = '\n'.join(f'- {ln}' for ln in _out if str(ln).strip())
+    else:
+        # لو كان نصاً واحداً، نقسّمه لسطور قصيرة
+        _split = [x.strip() for x in str(_out).split('\n') if x.strip()]
+        _out = '\n'.join(f'- {x}' for x in _split)
+#     return _out  # commented: top-level return/yield
+
+
+    def summarize_chunks(self, text_or_url, max_lines: int = 6):
+
+
+        import re
+
+
+        # مُلخّص بسيط: يرجع حتى max_lines كسطور نقطية واضحة
+
+
+        def _norm(x):
+
+
+            if x is None:
+
+
+                return ''
+
+
+            return str(x).replace('\r', '\n')
+
+
+    
+
+
+        t = text_or_url
+
+
+        if isinstance(t, (list, tuple)):
+
+
+            t = '\n'.join(str(s) for s in t)
+
+
+        else:
+
+
+            t = _norm(t)
+
+
+    
+
+
+        raw_lines = []
+
+
+        for part in re.split(r"[\n\u2028\u2029]+|(?<=[.!؟?!])\s+", t):
+
+
+            s = part.strip()
+
+
+            if s:
+
+
+                raw_lines.append(s)
+
+
+    
+
+
+        seen = set()
+
+
+        lines = []
+
+
+        for s in raw_lines:
+
+
+            k = s.lower()
+
+
+            if k not in seen:
+
+
+                seen.add(k)
+
+
+                lines.append(s)
+
+
+    
+
+
+        chosen = lines[: max(1, int(max_lines))]
+
+
+        return '\n'.join('- ' + item for item in chosen)
+
+    def _norm(x):
+        if x is None:
+            return ''
+        return str(x).replace('\r', '\n')
+
+    t = text_or_url
+    if isinstance(t, (list, tuple)):
+        t = '\n'.join(str(s) for s in t)
+    else:
+        t = _norm(t)
+
+    # تقسيم لجُمل/أسطر بسيطة (يدعم العربية والإنجليزية)
+    raw_lines = []
+    for part in re.split(r"[\n\u2028\u2029]+|(?<=[.!؟?!])\s+", t):
+        s = part.strip()
+        if s:
+            raw_lines.append(s)
+
+    # إزالة التكرارات مع الحفاظ على الترتيب
+    seen, lines = set(), []
+    for s in raw_lines:
+        k = s.lower()
+        if k not in seen:
+            seen.add(k)
+            lines.append(s)
+
+    chosen = lines[: max(1, int(max_lines))]
+    return '\n'.join('- ' + item for item in chosen)
+
+def summarize_chunks(self, text_or_url, max_lines: int = 6):
+    import re
+    # مُلخّص بسيط يرجّع حتى max_lines كسطور نقطية واضحة
+    def _norm(x):
+        if x is None:
+            return ''
+        return str(x).replace('\r', '\n')
+
+    t = text_or_url
+    if isinstance(t, (list, tuple)):
+        t = '\n'.join(str(s) for s in t)
+    else:
+        t = _norm(t)
+
+    # تقسيم إلى جُمل/أسطر (يدعم العربية والإنجليزية)
+    parts = re.split(r"[\n\u2028\u2029]+|(?<=[.!؟?!])\s+", t)
+    raw_lines = [part.strip() for part in parts if part and part.strip()]
+
+    # إزالة التكرار مع الحفاظ على الترتيب
+    seen, lines = set(), []
+    for s in raw_lines:
+        k = s.lower()
+        if k not in seen:
+            seen.add(k)
+            lines.append(s)
+
+    chosen = lines[: max(1, int(max_lines))]
+    return '\n'.join('- ' + item for item in chosen)
